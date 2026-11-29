@@ -3227,21 +3227,41 @@ def run_preset(context: Context) -> None:
     ):
         return
 
-    vendor = []
-    if context.config.preset_vendor == ConfigFeature.enabled or (
-        context.config.preset_vendor == ConfigFeature.auto
-        and systemd_tool_version("systemctl", sandbox=context.sandbox) >= "263"
-    ):
-        vendor = ["--vendor"]
-
     if not context.config.find_binary("systemctl"):
         logging.warning("systemctl is not installed, not applying presets")
         return
 
+    version = systemd_tool_version("systemctl", sandbox=context.sandbox)
+
+    vendor = []
+    if context.config.preset_vendor == ConfigFeature.enabled or (
+        context.config.preset_vendor == ConfigFeature.auto and version >= "263"
+    ):
+        vendor = ["--vendor"]
+
+    # systemd >= 258 reads systemd/initrd-preset instead of systemd/system-preset when /etc/initrd-release
+    # exists and at least one initrd-preset directory is present. Emulate that for older systemctl (e.g.
+    # CentOS 10's 257) by bind-mounting initrd-preset directories over system-preset during preset-all.
+    # TODO: drop once CentOS 10 support is dropped.
+    preset_options: list[PathString] = []
+    preset_prefixes = ("etc/systemd", "run/systemd", "usr/local/lib/systemd", "usr/lib/systemd")
+    if (
+        version < "258"
+        and os.path.lexists(context.root / "etc/initrd-release")
+        and any((context.root / p / "initrd-preset").exists() for p in preset_prefixes)
+    ):
+        for p in preset_prefixes:
+            initrd_preset = context.root / p / "initrd-preset"
+            system_preset = context.root / p / "system-preset"
+            if initrd_preset.exists():
+                preset_options += ["--ro-bind", initrd_preset, Path("/buildroot") / p / "system-preset"]
+            elif system_preset.exists():
+                preset_options += ["--tmpfs", Path("/buildroot") / p / "system-preset"]
+
     with complete_step("Applying presets…"):
         run(
             ["systemctl", "--root=/buildroot", *vendor, "preset-all"],
-            sandbox=context.sandbox(options=context.rootoptions()),
+            sandbox=context.sandbox(options=[*context.rootoptions(), *preset_options]),
         )
         run(
             ["systemctl", "--root=/buildroot", *vendor, "--global", "preset-all"],

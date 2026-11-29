@@ -43,6 +43,11 @@ def test_extension(config: ImageConfig, format: OutputFormat, tmp_path: Path) ->
                     "--package=lsof,sed",
                     *(["--package=nano"] if format == OutputFormat.confext else []),
                     "--volatile-package=grep",
+                    *(
+                        ["--environment=ZYPP_SINGLE_RPMTRANS=0"]
+                        if config.distribution == Distribution.opensuse
+                        else []
+                    ),
                     "--split-artifacts=tar",
                     "--compress-output=no",
                     f"--format={format}",

@@ -8,6 +8,7 @@ on:
 jobs:
   unit-test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: true
@@ -27,13 +28,13 @@ jobs:
           ToolsTreeDistribution=arch
           EOF
 
-          mkosi -f box -- true
+          timeout -k 30 15m mkosi -f box -- true
 
       - name: Run unit tests
-        run: mkosi box -- python3 -m pytest -sv
+        run: timeout -k 30 10m mkosi box -- python3 -m pytest -sv
 
       - name: Run installation tests
-        run: mkosi box -- python3 -m pytest -sv -m install
+        run: timeout -k 30 10m mkosi box -- python3 -m pytest -sv -m install
 
       - name: Test execution from current working directory (sudo call)
         run: sudo python3 -m mkosi -h
@@ -41,6 +42,7 @@ jobs:
   integration-test:
     runs-on: ${{ matrix.runner }}
     needs: unit-test
+    timeout-minutes: 45
     concurrency:
       group: ${{ github.workflow }}-${{ matrix.distro }}-${{ matrix.tools }}-${{ matrix.runner }}-${{ github.ref }}
       cancel-in-progress: true
@@ -150,14 +152,14 @@ jobs:
         run: sed -i 's/return "btrfs"/return "ext4"/' mkosi/distribution/*.py
 
       - name: Configure and build
-        run: sudo tools/integration-test-setup.sh ${{ matrix.distro }} ${{ matrix.tools }}
+        run: sudo timeout -k 30 15m tools/integration-test-setup.sh ${{ matrix.distro }} ${{ matrix.tools }}
 
       - name: Run integration tests
         run: |
           # Without KVM the tests are way too slow and time out
           if [[ -e /dev/kvm ]]; then
             sudo mkosi box -- \
-              timeout -k 30 1h \
+              timeout -k 30 30m \
               python3 -m pytest \
               --tb=no \
               --capture=no \

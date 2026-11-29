@@ -32,11 +32,19 @@ class Zypper(RpmPackageManager):
         return ["*.rpm"]
 
     @classmethod
+    def download_mode(cls, context: Context) -> str:
+        # On non-SUSE builds of libzypp, ZYPP_SINGLE_RPMTRANS is ignored and single_rpmtrans is always
+        # enabled unless DownloadAsNeeded is explicitly selected.
+        if context.config.finalize_environment().get("ZYPP_SINGLE_RPMTRANS") == "0":
+            return "as-needed"
+        return "in-advance"
+
+    @classmethod
     def scripts(cls, context: Context) -> dict[str, list[PathString]]:
         install: list[PathString] = [
             "zypper",
             "install",
-            "--download", "in-advance",
+            "--download", cls.download_mode(context),
             "--recommends" if context.config.with_recommends else "--no-recommends",
             "--force-resolution",
         ]  # fmt: skip
@@ -67,6 +75,8 @@ class Zypper(RpmPackageManager):
                     """
                 )
             )
+            if cls.download_mode(context) == "as-needed":
+                f.write("commit.downloadMode = DownloadAsNeeded\n")
 
         repofile = context.sandbox_tree / "etc/zypp/repos.d/mkosi.repo"
         if not repofile.exists():
@@ -147,7 +157,7 @@ class Zypper(RpmPackageManager):
         reinstall: bool = False,
     ) -> None:
         arguments = [
-            "--download", "in-advance",
+            "--download", cls.download_mode(context),
             "--recommends" if context.config.with_recommends else "--no-recommends",
             "--force-resolution",
         ]  # fmt: skip
