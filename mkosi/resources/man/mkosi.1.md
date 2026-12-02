@@ -503,7 +503,7 @@ boolean argument: either `1`, `yes`, or `true` to enable, or `0`, `no`,
 :   The distribution to install in the image. Takes one of the following
     arguments: `fedora`, `debian`, `kali`, `ubuntu`, `arch`, `opensuse`,
     `mageia`, `centos`, `rhel`, `rhel-ubi`, `openmandriva`, `rocky`, `alma`,
-    `azure`, `buildstream` or `custom`. If not specified, defaults to the
+    `azure`, `nura`, `buildstream` or `custom`. If not specified, defaults to the
     distribution of the host or `custom` if the distribution of the host is
     not a supported distribution.
 
