@@ -224,10 +224,6 @@ def find_ovmf_firmware(config: Config, firmware: Firmware) -> Optional[OvmfConfi
             )
             continue
 
-        if "nvram-template" not in j["mapping"]:
-            logging.debug(f"{p.name} firmware description is missing nvram-template, skipping")
-            continue
-
         if firmware == Firmware.uefi_secure_boot and "secure-boot" not in j["features"]:
             logging.debug(f"{p.name} firmware description does not include secure boot, skipping")
             continue
@@ -250,17 +246,32 @@ def find_ovmf_firmware(config: Config, firmware: Firmware) -> Optional[OvmfConfi
             logging.debug(f"{p.name} firmware description has enrolled Microsoft keys, skipping")
             continue
 
-        nvram = j["mapping"]["nvram-template"]
-        template = Path(nvram["filename"])
-        if (v := config.firmware_variables) and v.is_absolute():
+        mapping = j["mapping"]
+        if "nvram-template" in mapping:
+            executable = Path(mapping["executable"]["filename"])
+            fmt = mapping["executable"]["format"]
+            template = Path(mapping["nvram-template"]["filename"])
+            vars_format = mapping["nvram-template"]["format"]
+        elif mapping["device"] == "memory" and "uefi-vars" in mapping and "host-uefi-vars" in j["features"]:
+            executable = Path(mapping["filename"])
+            fmt = "raw"
+            template = Path(mapping["uefi-vars"]["template"])
+            vars_format = "json"
+        else:
+            logging.debug(f"{p.name} firmware description has no supported variable store, skipping")
+            continue
+
+        if vars_format != "json" and (v := config.firmware_variables) and v.is_absolute():
             if not v.exists():
                 die(f"Firmware variables file {v} does not exist")
-            if nvram["format"] == "raw":
+            if v.suffix == ".json":
+                continue
+            if vars_format == "raw":
                 size = (config.tools() / template.relative_to("/")).stat().st_size
             else:
                 # The flash layout depends on the virtual size, not the qcow2 file size.
                 info = run(
-                    ["qemu-img", "info", "-f", nvram["format"], "--output=json", template],
+                    ["qemu-img", "info", "-f", vars_format, "--output=json", template],
                     stdout=subprocess.PIPE,
                     sandbox=config.sandbox(),
                 )
@@ -273,10 +284,10 @@ def find_ovmf_firmware(config: Config, firmware: Firmware) -> Optional[OvmfConfi
 
         return OvmfConfig(
             description=Path("/") / p.relative_to(config.tools()),
-            firmware=Path(j["mapping"]["executable"]["filename"]),
-            format=j["mapping"]["executable"]["format"],
+            firmware=executable,
+            format=fmt,
             vars=template,
-            vars_format=nvram["format"],
+            vars_format=vars_format,
         )
 
     die("Couldn't find matching OVMF UEFI firmware description")
@@ -624,8 +635,11 @@ def finalize_firmware_variables(
     config: Config,
     vars: Path,
     stack: contextlib.ExitStack,
+    *,
+    json_store: bool = False,
 ) -> Path:
     ovmf_vars = Path(stack.enter_context(tempfile.NamedTemporaryFile(prefix="mkosi-ovmf-vars-")).name)
+    vars = config.tools() / vars.relative_to("/")
 
     if config.firmware_variables == Path("custom"):
         assert config.secure_boot_certificate
@@ -669,13 +683,21 @@ def finalize_firmware_variables(
         )  # fmt: skip
     else:
         v = (
-            config.tools() / vars.relative_to("/")
+            vars
             if config.firmware_variables == Path("microsoft") or not config.firmware_variables
             else config.firmware_variables
         )
         if not v.exists():
             die(f"Firmware variables file {v} does not exist")
-        copyfile(v, ovmf_vars)
+        if json_store and v != vars and v.suffix != ".json":
+            run(
+                ["virt-fw-vars", "--input", workdir(v), "--output-json", workdir(ovmf_vars)],
+                sandbox=config.sandbox(
+                    options=["--ro-bind", v, workdir(v), "--bind", ovmf_vars, workdir(ovmf_vars)]
+                ),
+            )
+        else:
+            copyfile(v, ovmf_vars)
 
     return ovmf_vars
 
@@ -1021,8 +1043,9 @@ def run_qemu(args: Args, config: Config) -> None:
         shm = ["-object", f"memory-backend-memfd,id=mem,size={config.ram // 1024**2}M,share=on"]
 
     machine = f"type={config.architecture.default_qemu_machine()}"
-    if firmware.is_uefi() and config.architecture.supports_smm():
-        machine += f",smm={'on' if firmware == Firmware.uefi_secure_boot else 'off'}"
+    if ovmf and config.architecture.supports_smm():
+        smm = firmware == Firmware.uefi_secure_boot and ovmf.vars_format != "json"
+        machine += f",smm={'on' if smm else 'off'}"
     if shm:
         machine += ",memory-backend=mem"
     if config.cxl and config.architecture.supports_cxl():
@@ -1127,16 +1150,18 @@ def run_qemu(args: Args, config: Config) -> None:
                 "-mon", "console",
             ]  # fmt: skip
 
-    if firmware.is_uefi():
-        assert ovmf
-        cmdline += ["-drive", f"if=pflash,format={ovmf.format},readonly=on,file={ovmf.firmware}"]
-
     vsock: Optional[socket.socket] = None
     notify: Optional[AsyncioThread[tuple[str, str]]] = None
 
     with contextlib.ExitStack() as stack:
-        if firmware.is_uefi():
-            assert ovmf
+        if ovmf and ovmf.vars_format == "json":
+            ovmf_vars = finalize_firmware_variables(config, ovmf.vars, stack, json_store=True)
+            device = "uefi-vars-x64" if config.architecture.is_x86_variant() else "uefi-vars-sysbus"
+            cmdline += [
+                "-bios", ovmf.firmware,
+                "-device", f"{device},jsonfile={ovmf_vars}",
+            ]  # fmt: skip
+        elif ovmf:
             ovmf_vars = finalize_firmware_variables(config, ovmf.vars, stack)
             ovmf_vars_format = (
                 ovmf.vars_format
@@ -1144,7 +1169,10 @@ def run_qemu(args: Args, config: Config) -> None:
                 else "raw"
             )
 
-            cmdline += ["-drive", f"file={ovmf_vars},if=pflash,format={ovmf_vars_format}"]
+            cmdline += [
+                "-drive", f"if=pflash,format={ovmf.format},readonly=on,file={ovmf.firmware}",
+                "-drive", f"file={ovmf_vars},if=pflash,format={ovmf_vars_format}",
+            ]  # fmt: skip
             # These configurations break booting aarch64
             if firmware == Firmware.uefi_secure_boot and not config.architecture.is_arm_variant():
                 cmdline += [
