@@ -250,14 +250,33 @@ def find_ovmf_firmware(config: Config, firmware: Firmware) -> Optional[OvmfConfi
             logging.debug(f"{p.name} firmware description has enrolled Microsoft keys, skipping")
             continue
 
+        nvram = j["mapping"]["nvram-template"]
+        template = Path(nvram["filename"])
+        if (v := config.firmware_variables) and v.is_absolute():
+            if not v.exists():
+                die(f"Firmware variables file {v} does not exist")
+            if nvram["format"] == "raw":
+                size = (config.tools() / template.relative_to("/")).stat().st_size
+            else:
+                # The flash layout depends on the virtual size, not the qcow2 file size.
+                info = run(
+                    ["qemu-img", "info", "-f", nvram["format"], "--output=json", template],
+                    stdout=subprocess.PIPE,
+                    sandbox=config.sandbox(),
+                )
+                size = json.loads(info.stdout)["virtual-size"]
+            if v.stat().st_size != size:
+                logging.debug(f"{p.name} firmware description requires a {size}-byte varstore, skipping")
+                continue
+
         logging.debug(f"Using {p.name} firmware description")
 
         return OvmfConfig(
             description=Path("/") / p.relative_to(config.tools()),
             firmware=Path(j["mapping"]["executable"]["filename"]),
             format=j["mapping"]["executable"]["format"],
-            vars=Path(j["mapping"]["nvram-template"]["filename"]),
-            vars_format=j["mapping"]["nvram-template"]["format"],
+            vars=template,
+            vars_format=nvram["format"],
         )
 
     die("Couldn't find matching OVMF UEFI firmware description")
