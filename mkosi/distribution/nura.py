@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+import configparser
 from collections.abc import Iterable
+from typing import Optional
 
 from mkosi.config import Architecture, Config
 from mkosi.context import Context
+from mkosi.curl import curl
 from mkosi.distribution import Distribution, DistributionInstaller, PackageType
 from mkosi.installer import PackageManager
 from mkosi.installer.apk import Apk, ApkRepository
@@ -11,8 +14,12 @@ from mkosi.log import complete_step, die
 from mkosi.tree import rmtree
 from mkosi.util import copyfile
 
+CHANNELS_URL = "https://gitlab.nura.eco/nura/pmaports/-/raw/main/channels.cfg"
+
 
 class Installer(DistributionInstaller, distribution=Distribution.nura):
+    channels: Optional[configparser.ConfigParser] = None
+
     @classmethod
     def pretty_name(cls) -> str:
         return "Nura"
@@ -99,23 +106,47 @@ class Installer(DistributionInstaller, distribution=Distribution.nura):
         )
 
     @classmethod
-    def repositories(cls, context: Context) -> Iterable[ApkRepository]:
-        if context.config.release != "edge":
-            die(f"Only 'edge' release is currently supported, got '{context.config.release}'")
+    def alpine_release(cls, context: Context) -> str:
+        """Return the Alpine Linux release that the configured Nura release is based on."""
+        release = context.config.release
 
+        if release == "edge":
+            return "edge"
+
+        if cls.channels is None:
+            channels = configparser.ConfigParser()
+            try:
+                channels.read_string(curl(context.config, CHANNELS_URL))
+            except configparser.Error as e:
+                die(f"Failed to parse {CHANNELS_URL}: {e}")
+            cls.channels = channels
+
+        alpine_release = cls.channels.get(release, "mirrordir_alpine", fallback=None)
+        if not alpine_release:
+            die(f"No Alpine release found for Nura release '{release}' in {CHANNELS_URL}")
+
+        return alpine_release
+
+    @classmethod
+    def repositories(cls, context: Context) -> Iterable[ApkRepository]:
         if context.config.local_mirror:
             yield ApkRepository(url=context.config.local_mirror)
             return
 
         # Alpine repos
+        alpine_release = cls.alpine_release(context)
+        repos = ["main", "community"]
         # Note: "testing" is enabled here because it's also enabled by default when pmbootstrap builds Nura
-        # images, sometimes Nura pkgs temporarily depend on things in testing.
-        for repo_name in ["main", "community", "testing"]:
-            yield ApkRepository(url=f"https://cdn.alpinelinux.org/{context.config.release}/{repo_name}")
+        # images, sometimes Nura pkgs temporarily depend on things in testing. It only exists for edge.
+        if context.config.release == "edge":
+            repos += ["testing"]
+
+        for repo_name in repos:
+            yield ApkRepository(url=f"https://cdn.alpinelinux.org/{alpine_release}/{repo_name}")
 
         # nura repos
         mirror = context.config.mirror or "https://mirror.nura.eco/postmarketos"
-        subdir = "main" if context.config.release == "edge" else f"v{context.config.release}"
+        subdir = "main" if context.config.release == "edge" else context.config.release
 
         yield ApkRepository(url=f"{mirror}/extra-repos/systemd/{subdir}")
         yield ApkRepository(url=f"{mirror}/{subdir}")
