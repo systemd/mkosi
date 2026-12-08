@@ -1532,7 +1532,14 @@ def build_microcode_initrd(context: Context) -> list[Path]:
                     for p in sorted(amd.iterdir()):
                         if not p.is_file():
                             continue
-                        f.write(p.read_bytes())
+
+                        # Authentic AMD microcode start with DMA followed by a null byte, so skip files that
+                        # don't
+                        content = p.read_bytes()
+                        if content[:4] != b"DMA\0":
+                            continue
+
+                        f.write(content)
 
             if intel.exists():
                 with (destdir / "GenuineIntel.bin").open("wb") as f:
@@ -1542,7 +1549,18 @@ def build_microcode_initrd(context: Context) -> list[Path]:
                         # kernel or other manual interventions, so we ignore these.
                         if not p.is_file():
                             continue
-                        f.write(p.read_bytes())
+
+                        # Genuine Intel microcode starts with with a struct microcode_header_intel
+                        # as defined in arch/x86/include/asm/microcode.h in the kernel tree
+                        # intel_microcode_sanity_check in arch/x86/kernel/cpu/microcode/intel.c defines a
+                        # correct microcode file, but the easy check we can steal from it is checking that
+                        # the first member microcode_header_intel hdrvr is equal to needed header type, which
+                        # is an unsigined int 1.
+                        content = p.read_bytes()
+                        if content[:4] != b"\x01\x00\x00\x00":
+                            continue
+
+                        f.write(content)
 
         # Normalize timestamps for reproducible builds before creating cpio
         normalize_mtime(root, context.config.source_date_epoch)
