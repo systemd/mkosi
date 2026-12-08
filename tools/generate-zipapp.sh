@@ -8,7 +8,7 @@ trap cleanup EXIT
 
 mkdir -p builddir
 
-cp -r mkosi "${BUILDDIR}/"
+cp -R mkosi "${BUILDDIR}/"
 
 python3 -m zipapp \
         -p "/usr/bin/env python3" \
