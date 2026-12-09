@@ -2015,6 +2015,11 @@ boolean argument: either `1`, `yes`, or `true` to enable, or `0`, `no`,
     or `uefi-secure-boot` firmware is used. If not specified, **mkosi** will search
     for the default variables file and use that instead.
 
+    With the QEMU backend, a supplied raw variable store must match the size
+    of the firmware's pflash template. Firmware using QEMU's `uefi-vars`
+    device accepts a `.json` variable store. A supplied raw store is
+    converted with `virt-fw-vars` without modifying the original.
+
     When set to `microsoft`, a firmware variables file with the Microsoft
     secure boot certificates already enrolled will be used.
 
