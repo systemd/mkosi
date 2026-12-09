@@ -82,17 +82,17 @@ class Installer(DistributionInstaller, distribution=Distribution.debian):
             signedby=signedby,
         )
 
+        # Unstable releases don't have updates or security repos
         if context.config.release in ("unstable", "sid"):
             return
 
-        if not snapshot:
-            yield AptRepository(
-                types=types,
-                url=repository_url(mirror, snapshot, "debian"),
-                suite=f"{context.config.release}-updates",
-                components=components,
-                signedby=signedby,
-            )
+        yield AptRepository(
+            types=types,
+            url=repository_url(mirror, snapshot, "debian"),
+            suite=f"{context.config.release}-updates",
+            components=components,
+            signedby=signedby,
+        )
 
         # Security updates repos are never mirrored.
         security_mirror = mirror if snapshot else "https://deb.debian.org"
