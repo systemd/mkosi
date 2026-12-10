@@ -3325,6 +3325,19 @@ def run_hwdb(context: Context) -> None:
     (context.root / "etc/udev/hwdb.bin").unlink(missing_ok=True)
 
 
+def hwdb_sources(context: Context) -> dict[Path, tuple[int, int, int]]:
+    """Return the hwdb source files in the image, so that we know if they changed."""
+
+    sources: dict[Path, tuple[int, int, int]] = {}
+
+    for d in ("etc/udev/hwdb.d", "usr/lib/udev/hwdb.d"):
+        for p in (context.root / d).glob("*.hwdb"):
+            st = p.lstat()
+            sources[p.relative_to(context.root)] = (st.st_ino, st.st_size, st.st_mtime_ns)
+
+    return sources
+
+
 def run_firstboot(context: Context) -> None:
     if context.config.overlay or context.config.output_format.is_extension_or_portable_image():
         return
@@ -4211,6 +4224,8 @@ def build_image(context: Context) -> None:
             with createrepo(context):
                 install_package_directories(context, [context.package_dir])
 
+        hwdb = hwdb_sources(context)
+
         install_volatile_packages(context)
         install_build_dest(context)
         install_extra_trees(context)
@@ -4237,6 +4252,8 @@ def build_image(context: Context) -> None:
         run_tmpfiles(context)
         run_preset(context)
         run_depmod(context)
+        if hwdb_sources(context) != hwdb:
+            run_hwdb(context)
         run_firstboot(context)
 
         # These might be removed by the next steps, so let's save them for later if needed.
