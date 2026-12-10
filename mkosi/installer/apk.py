@@ -87,7 +87,7 @@ class Apk(PackageManager):
             "--keys-dir", "/etc/apk/keys",
             "--repositories-file", "/etc/apk/repositories",
             *(["--allow-untrusted"] if allow_untrusted or not context.config.repository_key_check else []),
-            *(["--cache-max-age", "999999999"] if cached_metadata else []),
+            *(["--cache-max-age", "71582788"] if cached_metadata else []),
             *(["--no-network"] if context.config.cacheonly == Cacheonly.always else []),
         ]  # fmt: skip
 
