@@ -4,7 +4,7 @@ import json
 import tempfile
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import cast
+from typing import Optional, cast
 
 from mkosi.archive import extract_tar
 from mkosi.config import Architecture, Config
@@ -62,56 +62,43 @@ class Installer(DistributionInstaller, distribution=Distribution.debian):
         else:
             mirror = "https://deb.debian.org"
 
-        if snapshot:
-            url = join_mirror(mirror, f"archive/debian/{snapshot}")
-        else:
-            url = join_mirror(mirror, "debian")
-
         signedby = Path("/usr/share/keyrings/debian-archive-keyring.gpg")
 
         yield AptRepository(
             types=types,
-            url=url,
+            url=repository_url(mirror, snapshot, "debian"),
             suite=context.config.release,
             components=components,
             signedby=signedby,
         )
 
         # Debug repos are typically not mirrored.
-        if snapshot:
-            url = join_mirror(mirror, f"archive/debian-debug/{snapshot}")
-        else:
-            url = "https://deb.debian.org/debian-debug"
-
+        debug_mirror = mirror if snapshot else "https://deb.debian.org"
         yield AptRepository(
             types=types,
-            url=url,
+            url=repository_url(debug_mirror, snapshot, "debian-debug"),
             suite=f"{context.config.release}-debug",
             components=components,
             signedby=signedby,
         )
 
+        # Unstable releases don't have updates or security repos
         if context.config.release in ("unstable", "sid"):
             return
 
-        if not snapshot:
-            yield AptRepository(
-                types=types,
-                url=join_mirror(mirror, "debian"),
-                suite=f"{context.config.release}-updates",
-                components=components,
-                signedby=signedby,
-            )
-
-        # Security updates repos are never mirrored.
-        if snapshot:
-            url = join_mirror(mirror, f"archive/debian-security/{snapshot}")
-        else:
-            url = "https://deb.debian.org/debian-security"
-
         yield AptRepository(
             types=types,
-            url=url,
+            url=repository_url(mirror, snapshot, "debian"),
+            suite=f"{context.config.release}-updates",
+            components=components,
+            signedby=signedby,
+        )
+
+        # Security updates repos are never mirrored.
+        security_mirror = mirror if snapshot else "https://deb.debian.org"
+        yield AptRepository(
+            types=types,
+            url=repository_url(security_mirror, snapshot, "debian-security"),
             suite=f"{context.config.release}-security",
             components=components,
             signedby=signedby,
@@ -273,6 +260,14 @@ class Installer(DistributionInstaller, distribution=Distribution.debian):
     @classmethod
     def is_kernel_package(cls, package: str) -> bool:
         return package.startswith("linux-image-")
+
+
+def repository_url(mirror: str, snapshot: Optional[str], archive: str) -> str:
+    """Return the URL of a Debian archive on the mirror, pinned to the snapshot if one is given."""
+    if snapshot:
+        return join_mirror(mirror, f"archive/{archive}/{snapshot}")
+
+    return join_mirror(mirror, archive)
 
 
 def install_apt_sources(context: Context, repos: Iterable[AptRepository]) -> None:
