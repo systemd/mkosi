@@ -5224,14 +5224,16 @@ def run_verb(args: Args, tools: Optional[Config], images: Sequence[Config], *, r
             foreign=last.foreign_uid_range if (os.getuid() == 0 and os.getgid() == 0) else True,
             delegate_ranges=last.delegate_ranges,
         )
-    # Don't fail if systemd-nsresourced is too old, not installed or refuses to provision a user namespace
-    # for us unless the foreign UID range was explicitly requested, use a regular unpriv user namespace
-    # instead.
+    # Don't fail if systemd-nsresourced is too old, not installed, refuses to provision a user namespace for
+    # us or it can't find free UID ranges to delegate to us unless the foreign UID range was explicitly
+    # requested, use a regular unpriv user namespace instead.
     except (FileNotFoundError, VarlinkError, ConnectionRefusedError) as e:
         if isinstance(e, VarlinkError) and e.error not in (
             "org.varlink.service.InvalidParameter",
             "org.varlink.service.PermissionDenied",
             "io.systemd.NamespaceResource.UserNamespaceInterfaceNotSupported",
+            "io.systemd.NamespaceResource.DynamicRangeUnavailable",
+            "io.systemd.NamespaceResource.NoDynamicRange",
         ):
             raise
 
