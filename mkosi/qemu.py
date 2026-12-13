@@ -69,6 +69,7 @@ from mkosi.util import (
 from mkosi.versioncomp import GenericVersion
 
 QEMU_KVM_DEVICE_VERSION = GenericVersion("9.0")
+QEMU_MONITOR_OBJECT_VERSION = GenericVersion("11.1")
 VHOST_VSOCK_SET_GUEST_CID = 0x4008AF60
 # Maximum permissible virtio-fs tag length (UTF-8 encoded, not NUL-terminated)
 VIRTIOFS_MAX_TAG_LEN = 36
@@ -1147,8 +1148,13 @@ def run_qemu(args: Args, config: Config) -> None:
                 "-chardev", "stdio,mux=on,id=console,signal=off",
                 "-device", "virtio-serial-pci,id=mkosi-virtio-serial-pci",
                 "-device", "virtconsole,chardev=console",
-                "-mon", "console",
             ]  # fmt: skip
+
+            # -mon is deprecated since QEMU 11.1 in favor of -object monitor-hmp.
+            if qemuver >= QEMU_MONITOR_OBJECT_VERSION:
+                cmdline += ["-object", "monitor-hmp,id=mkosi-monitor,chardev=console"]
+            else:
+                cmdline += ["-mon", "console"]
 
     vsock: Optional[socket.socket] = None
     notify: Optional[AsyncioThread[tuple[str, str]]] = None
