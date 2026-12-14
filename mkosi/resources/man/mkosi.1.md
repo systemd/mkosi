@@ -1344,7 +1344,9 @@ boolean argument: either `1`, `yes`, or `true` to enable, or `0`, `no`,
 
 `Autologin=`, `--autologin=`, `-a`
 :   Enable autologin for the `root` user on `/dev/pts/0` (nspawn),
-    `/dev/tty1` and `/dev/hvc0`.
+    `/dev/tty1` and `/dev/hvc0`. On `/dev/tty1`, autologin is configured
+    for both **agetty** (`getty@tty1.service`) and **kmscon**
+    (`kmsconvt@tty1.service`).
 
 `MakeInitrd=`, `--make-initrd=`
 :   Add `/etc/initrd-release` and `/init` to the image so that it can be
