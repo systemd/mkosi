@@ -681,6 +681,7 @@ class ArtifactOutput(StrEnum):
 
 
 class ToolsTreeProfile(StrEnum):
+    debug = enum.auto()
     devel = enum.auto()
     gui = enum.auto()
     misc = enum.auto()
