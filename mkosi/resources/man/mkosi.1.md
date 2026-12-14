@@ -1589,7 +1589,7 @@ boolean argument: either `1`, `yes`, or `true` to enable, or `0`, `no`,
 
 `ToolsTreeProfiles=`, `--tools-tree-profile=`
 :   Set the profiles to enable for the default tools tree. Takes a
-    comma-delimited list consisting of `devel`, `misc`,
+    comma-delimited list consisting of `devel`, `gui`, `misc`,
     `package-manager` and `runtime`. By default, all profiles except
     `devel` and `gui` are enabled.
 
