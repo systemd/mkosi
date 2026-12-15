@@ -487,22 +487,32 @@ def configure_extension_release(context: Context) -> None:
     new.rename(p)
 
 
-def configure_autologin_service(context: Context, service: str, extra: str) -> None:
+def configure_autologin_service(context: Context, service: str, command: str, *, tty: bool = True) -> None:
     dropin = context.root / f"usr/lib/systemd/system/{service}.d/autologin.conf"
     with umask(~0o755):
         dropin.parent.mkdir(parents=True, exist_ok=True)
+
+    tty_lines = "StandardInput=tty\nStandardOutput=tty\n" if tty else ""
+
     with umask(~0o644):
         dropin.write_text(
             textwrap.dedent(
                 f"""\
                 [Service]
                 ExecStart=
-                ExecStart=-agetty -o '-f -p -- \\\\u' --autologin root {extra} $TERM
-                StandardInput=tty
-                StandardOutput=tty
-                """
+                ExecStart={command}
+                """,
             )
+            + tty_lines
         )
+
+
+def configure_autologin_getty(context: Context, service: str, extra: str) -> None:
+    configure_autologin_service(
+        context,
+        service,
+        f"-agetty -o '-f -p -- \\\\u' --autologin root {extra} $TERM",
+    )
 
 
 def configure_autologin(context: Context) -> None:
@@ -510,20 +520,29 @@ def configure_autologin(context: Context) -> None:
         return
 
     with complete_step("Setting up autologin…"):
-        configure_autologin_service(
+        configure_autologin_getty(
             context,
             "console-getty.service",
             "--noclear --keep-baud console 115200,38400,9600",
         )
-        configure_autologin_service(
+        configure_autologin_getty(
             context,
             "getty@tty1.service",
             "--noclear -",
         )
-        configure_autologin_service(
+        configure_autologin_getty(
             context,
             "serial-getty@hvc0.service",
             "--keep-baud 115200,57600,38400,9600 -",
+        )
+        # kmscon replaces agetty on the virtual terminals on some distributions (e.g. Fedora >= 45). It
+        # doesn't use agetty but spawns login directly, and it manages the VT itself. Failure is not
+        # ignored so that the unit's OnFailure= fallback to getty@.service keeps working.
+        configure_autologin_service(
+            context,
+            "kmsconvt@tty1.service",
+            "kmscon --vt=%I --no-switchvt --login -- /bin/login -f -p -- root",
+            tty=False,
         )
 
 
