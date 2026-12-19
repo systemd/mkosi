@@ -664,3 +664,11 @@ def test_config() -> None:
 
     assert dump_json(args.to_dict()) == dump.rstrip()
     assert Config.from_json(dump) == args
+
+
+def test_partial_config_tree_roundtrip() -> None:
+    # Settings with ConfigTree values must come back unchanged after dump_json() and
+    # Config.from_partial_json().
+    trees = [ConfigTree(Path("/src/foo"), None), ConfigTree(Path("/src/bar"), Path("bar"))]
+    dump = dump_json(Config.to_partial_dict({"build_sources": trees}))
+    assert Config.from_partial_json(dump)["build_sources"] == trees

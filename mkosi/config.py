@@ -6143,7 +6143,7 @@ class JsonEncoder(json.JSONEncoder):
         elif isinstance(o, (Args, Config)):
             return o.to_dict()
         elif dataclasses.is_dataclass(o) and not isinstance(o, type):
-            return dataclasses.asdict(o)
+            return dataclasses.asdict(o, dict_factory=dict_with_capitalised_keys_factory)
         return super().default(o)
 
 
