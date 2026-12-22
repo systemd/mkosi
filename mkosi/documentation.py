@@ -53,5 +53,5 @@ def show_docs(
         except (FileNotFoundError, subprocess.CalledProcessError) as e:
             if not formats:
                 if isinstance(e, FileNotFoundError):
-                    die("The mkosi package does not contain the man page {manual!r}.")
+                    die(f"The mkosi package does not contain the man page {manual!r}.")
                 raise e
