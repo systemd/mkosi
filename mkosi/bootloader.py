@@ -702,16 +702,16 @@ def gen_kernel_images(context: Context) -> Iterator[tuple[str, Path]]:
         reverse=True,
     ):
         # Make sure we look for anything that remotely resembles vmlinuz, as the arch specific install
-        # scripts in the kernel source tree sometimes do weird stuff. Also look for uncompressed images
-        # (vmlinux) as some architectures ship those.
-        candidates = itertools.chain(kver.glob("vmlinuz*"), kver.glob("vmlinux*"))
+        # scripts in the kernel source tree sometimes do weird stuff. Also look for Image (used on e.g.
+        # aarch64 and riscv64) and uncompressed images (vmlinux) as some architectures ship those.
+        candidates = itertools.chain(kver.glob("vmlinuz*"), kver.glob("Image"), kver.glob("vmlinux*"))
         if want_prebuilt_uki(context.config):
             for kimg in candidates:
                 if KernelType.identify(context.config, kimg) == KernelType.uki:
                     yield kver.name, kimg
                     break
         else:
-            # Prefer a plain kernel over any PE wrapper, and vmlinuz over vmlinux.
+            # Prefer a plain kernel over any PE wrapper, and vmlinuz over Image over vmlinux
             uki: Optional[Path] = None
             for kimg in candidates:
                 if KernelType.identify(context.config, kimg).contains_kernel():
