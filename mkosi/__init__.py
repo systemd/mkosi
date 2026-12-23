@@ -1436,11 +1436,13 @@ def fixup_vmlinuz_location(context: Context) -> None:
 
     # Don't touch anything if all the modules directories contain a kernel image already.
     if all(
-        (d / "vmlinuz").is_file() or (d / "vmlinux").is_file() for d in (context.root / modulesd).iterdir()
+        (d / "vmlinuz").is_file() or (d / "Image").is_file() or (d / "vmlinux").is_file()
+        for d in (context.root / modulesd).iterdir()
     ):
         return
 
-    # Some architectures ship an uncompressed vmlinux (ppc64el, riscv64)
+    # Some architectures ship an uncompressed vmlinux (ppc64el, riscv64). Image is intentionally omitted
+    # here because distributions do not ship /boot/Image-*.
     for type in ("vmlinuz", "vmlinux"):
         for d in context.root.glob(f"boot/{type}-*"):
             if d.is_symlink():
