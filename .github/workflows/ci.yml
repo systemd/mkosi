@@ -90,6 +90,11 @@ jobs:
             tools: debian
           - distro: nura
             tools: ubuntu
+          # dnf and dnf5 are not in Debian testing.
+          - distro: centos
+            tools: debian
+          - distro: fedora
+            tools: debian
         include:
           # low rate limit on s390x/ppc64le/arm64 workers
           - distro: debian
