@@ -613,16 +613,17 @@ class Architecture(StrEnum):
 
     def default_qemu_machine(self) -> str:
         m = {
-            Architecture.x86:      "q35",
-            Architecture.x86_64:   "q35",
-            Architecture.arm:      "virt",
-            Architecture.arm64:    "virt",
-            Architecture.s390:     "s390-ccw-virtio",
-            Architecture.s390x:    "s390-ccw-virtio",
-            Architecture.ppc:      "pseries",
-            Architecture.ppc64:    "pseries",
-            Architecture.ppc64_le: "pseries",
-            Architecture.riscv64:  "virt",
+            Architecture.x86:         "q35",
+            Architecture.x86_64:      "q35",
+            Architecture.arm:         "virt",
+            Architecture.arm64:       "virt",
+            Architecture.s390:        "s390-ccw-virtio",
+            Architecture.s390x:       "s390-ccw-virtio",
+            Architecture.ppc:         "pseries",
+            Architecture.ppc64:       "pseries",
+            Architecture.ppc64_le:    "pseries",
+            Architecture.riscv64:     "virt",
+            Architecture.loongarch64: "virt",
         }  # fmt: skip
 
         if self not in m:
