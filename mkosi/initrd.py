@@ -152,6 +152,12 @@ def is_valid_modulesd(modulesd: Path) -> bool:
     )
 
 
+def strip_extension(output: str, format: OutputFormat) -> str:
+    if (ext := format.extension()) and output.endswith(f".{ext}") and len(output) > len(ext) + 1:
+        return output.removesuffix(f".{ext}")
+    return output
+
+
 def weak_modules(modulesd: Path) -> list[str]:
     return [
         f"--extra-tree={m.resolve()}:{m.resolve()}"
@@ -228,21 +234,21 @@ def vconsole_config() -> list[str]:
     ]
 
 
-def initrd_finalize(staging_dir: Path, output: str, output_dir: Optional[Path]) -> None:
+def initrd_finalize(staging_dir: Path, src: str, dst: str, output_dir: Optional[Path]) -> None:
     if output_dir:
         with umask(~0o700) if os.getuid() == 0 else cast(umask, contextlib.nullcontext()):
             Path(output_dir).mkdir(parents=True, exist_ok=True)
     else:
         output_dir = Path.cwd()
 
-    staging = staging_dir / output
-    tmp = output_dir / f"{output}.new"
-    final = output_dir / output
+    staging = (staging_dir / src).resolve()
+    tmp = output_dir / f"{dst}.new"
+    final = output_dir / dst
 
     log_notice(f"Copying {staging} to {tmp}")
     # mkosi symlinks the expected output image, so dereference it
     try:
-        copy_tree(staging.resolve(), tmp)
+        copy_tree(staging, tmp)
     except subprocess.CalledProcessError:
         rmtree(tmp)
         raise
@@ -385,12 +391,14 @@ def main() -> None:
         tempfile.TemporaryDirectory() as staging_dir,
         tempfile.TemporaryDirectory() as sandbox_tree,
     ):
+        output = strip_extension(args.output, OutputFormat(args.format))
+
         cmdline: list[PathString] = [
             "mkosi",
             "--force",
             "--directory=",
             f"--format={args.format}",
-            f"--output={args.output}",
+            f"--output={output}",
             f"--output-directory={staging_dir}",
             f"--extra-tree={modulesd}:{modulesd}",
             "--extra-tree=/usr/lib/firmware:/usr/lib/firmware",
@@ -462,7 +470,7 @@ def main() -> None:
         )
 
         if not args.show_summary:
-            initrd_finalize(Path(staging_dir), args.output, args.output_dir)
+            initrd_finalize(Path(staging_dir), output, args.output, args.output_dir)
 
 
 if __name__ == "__main__":

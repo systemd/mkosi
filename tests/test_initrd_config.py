@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 
 import mkosi.resources
-from mkosi.config import parse_config
+from mkosi.config import OutputFormat, parse_config
 from mkosi.context import Context
-from mkosi.initrd import populate_sandbox_tree
+from mkosi.initrd import populate_sandbox_tree, strip_extension
 from mkosi.installer.dnf import Dnf
 from mkosi.util import chdir, resource_path
 
@@ -101,3 +101,19 @@ def test_dnf_cmd_reposdir_varsdir(tmp_path: Path, dnf: str) -> None:
     assert ("--use-host-config" if dnf == "dnf5" else "--config=/etc/dnf/dnf.conf") in cmd
     assert "--setopt=reposdir=/etc/yum.repos.d,/etc/distro.repos.d" in cmd
     assert "--setopt=varsdir=/etc/dnf/vars" in cmd
+
+
+@pytest.mark.parametrize(
+    ("output", "fmt", "expected"),
+    [
+        ("uki.efi", OutputFormat.uki, "uki"),
+        ("uki", OutputFormat.uki, "uki"),
+        (".efi", OutputFormat.uki, ".efi"),
+        ("mkosi-local.addon.efi", OutputFormat.addon, "mkosi-local.addon"),
+        ("initrd.cpio", OutputFormat.cpio, "initrd"),
+        ("initrd", OutputFormat.cpio, "initrd"),
+        ("initrd", OutputFormat.directory, "initrd"),
+    ],
+)
+def test_strip_extension(output: str, fmt: OutputFormat, expected: str) -> None:
+    assert strip_extension(output, fmt) == expected

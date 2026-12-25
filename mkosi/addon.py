@@ -7,9 +7,15 @@ import tempfile
 from pathlib import Path
 
 import mkosi.resources
-from mkosi.config import DocFormat
+from mkosi.config import DocFormat, OutputFormat
 from mkosi.documentation import show_docs
-from mkosi.initrd import include_system_config, initrd_common_args, initrd_finalize, process_crypttab
+from mkosi.initrd import (
+    include_system_config,
+    initrd_common_args,
+    initrd_finalize,
+    process_crypttab,
+    strip_extension,
+)
 from mkosi.log import ARG_DEBUG, ARG_DEBUG_SHELL, log_setup
 from mkosi.run import run, uncaught_exception_handler
 from mkosi.util import PathString, resource_path
@@ -43,11 +49,13 @@ def main() -> None:
         return
 
     with tempfile.TemporaryDirectory() as staging_dir:
+        output = strip_extension(args.output, OutputFormat.addon)
+
         cmdline: list[PathString] = [
             "mkosi",
             "--force",
             "--directory", "",
-            "--output", args.output,
+            "--output", output,
             "--output-directory", staging_dir,
             "--build-sources", "",
             "--include=mkosi-addon",
@@ -80,7 +88,7 @@ def main() -> None:
         run(cmdline, stdin=sys.stdin, stdout=sys.stdout)
 
         if not args.show_summary:
-            initrd_finalize(Path(staging_dir), args.output, args.output_dir)
+            initrd_finalize(Path(staging_dir), output, args.output, args.output_dir)
 
 
 if __name__ == "__main__":
