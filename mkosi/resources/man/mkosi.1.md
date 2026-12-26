@@ -986,8 +986,7 @@ boolean argument: either `1`, `yes`, or `true` to enable, or `0`, `no`,
 `RemovePackages=`, `--remove-package=`
 :   Takes a comma-separated list of package specifications for removal, in
     the same format as `Packages=`. The removal will be performed as one
-    of the last steps. This step is skipped if `CleanPackageMetadata=no`
-    is used.
+    of the last steps.
 
 `RemoveFiles=`, `--remove-files=`
 :   Takes a comma-separated list of globs. Files in the image matching
