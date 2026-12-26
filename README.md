@@ -197,6 +197,7 @@ The integration tests require KVM and are skipped (or very slow) without
 * [Arch Linux rescue image with mkosi](https://swsnr.de/archlinux-rescue-image-with-mkosi)
 * [Building vagrant images with mkosi](https://vdwaa.nl/mkosi-vagrant-images.html#mkosi-vagrant-images)
 * [Building images with mkosi on the Open Build Service (OBS)](https://openbuildservice.org/help/manuals/obs-user-guide/cha-obs-package-formats#sec-pkgfmt-mkosi)
+* [How we build AppMageOS: mkosi, pinned packages and systemd all the way down](https://os.appmage.online/blog/how-we-build-appmageos-with-mkosi)
 
 ## Community
 
