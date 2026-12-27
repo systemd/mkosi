@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Arch Linux ships networkd and resolved in the main systemd package, whose presets enable them. Keep them
+# disabled unless the network profile is used.
+disable systemd-networkd.service
+disable systemd-networkd-wait-online.service
+disable systemd-resolved.service
