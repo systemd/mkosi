@@ -100,7 +100,6 @@ SCMP_ARCH_ARM = 0x40000028
 SCMP_ARCH_AARCH64 = 0xC00000B7
 SCMP_ARCH_PPC = 0x14
 SCMP_ARCH_PPC64 = 0x80000015
-SCMP_ARCH_PPC64LE = 0xC0000015
 SCMP_ARCH_S390 = 0x16
 SCMP_ARCH_S390X = 0x80000016
 SCMP_FLTATR_ACT_BADARCH = 2
@@ -114,7 +113,6 @@ SECCOMP_COMPAT_ARCHS = {
     SCMP_ARCH_X86_64: (SCMP_ARCH_X86, SCMP_ARCH_X32),
     SCMP_ARCH_AARCH64: (SCMP_ARCH_ARM,),
     SCMP_ARCH_PPC64: (SCMP_ARCH_PPC,),
-    SCMP_ARCH_PPC64LE: (SCMP_ARCH_PPC,),
     SCMP_ARCH_S390X: (SCMP_ARCH_S390,),
 }
 SD_LISTEN_FDS_START = 3
@@ -436,6 +434,7 @@ def seccomp_suppress(*, chown: bool = False, sync: bool = False) -> None:
         ]
     if sync:
         suppress += [
+            b"arm_sync_file_range",
             b"fdatasync",
             b"fsync",
             b"msync",
