@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# system-preset is not read once initrd-preset exists, so services have to be disabled by default here too.
+disable *
