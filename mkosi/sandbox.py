@@ -567,7 +567,7 @@ def open_tree(dirfd: int, path: str, flags: int = 0) -> int:
     if fd < 0:
         oserror("open_tree", path)
 
-    return fd
+    return fd  # type: ignore[no-any-return]
 
 
 def mount_setattr(dirfd: int, path: str, flags: int, attr: mount_attr) -> None:
