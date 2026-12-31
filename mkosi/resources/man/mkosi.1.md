@@ -698,6 +698,13 @@ boolean argument: either `1`, `yes`, or `true` to enable, or `0`, `no`,
     not specified and the directory `mkosi.output/` exists in the local
     directory, it is automatically used for this purpose.
 
+`LogFile=`, `--log-file=`
+:   Path to a file to which a copy of **mkosi**'s output is appended, including the output of the commands
+    it runs (package managers, scripts, etc.). The output is still shown on the terminal, but ANSI escape
+    sequences are removed from the copy in the file. This is only supported for the `build`, `clean` and
+    `summary` verbs; it is ignored with a warning for all other verbs, as they may be interactive. Output
+    produced before the configuration has been parsed is not logged.
+
 `OutputMode=`, `--output-mode=`
 :   File system access mode used when creating the output image file. Takes an
     access mode in octal notation. If not set, uses the current system defaults.

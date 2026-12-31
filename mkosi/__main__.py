@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # PYTHON_ARGCOMPLETE_OK
 
+import contextlib
 import faulthandler
+import logging
 import os
 import signal
 import sys
@@ -10,8 +12,8 @@ from typing import Optional
 
 import mkosi.resources
 from mkosi import run_verb
-from mkosi.config import parse_config
-from mkosi.log import log_setup, stash_terminal_title
+from mkosi.config import Verb, parse_config
+from mkosi.log import log_setup, stash_terminal_title, tee_output
 from mkosi.run import find_binary, run, uncaught_exception_handler
 from mkosi.util import resource_path
 
@@ -41,8 +43,14 @@ def main() -> None:
         if args.debug:
             faulthandler.enable()
 
+        log_file = images[-1].log_file if images else None
+        if log_file and args.verb not in (Verb.build, Verb.clean, Verb.summary):
+            logging.warning(f"LogFile= is not supported for the '{args.verb}' verb, ignoring")
+            log_file = None
+
         try:
-            run_verb(args, tools, images, resources=resources)
+            with tee_output(log_file) if log_file else contextlib.nullcontext():
+                run_verb(args, tools, images, resources=resources)
         finally:
             if sys.stderr.isatty() and find_binary("tput"):
                 env = {k: os.environ[k] for k in ("TERMINFO", "TERMINFO_DIRS") if k in os.environ}

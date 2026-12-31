@@ -2281,6 +2281,7 @@ class Config:
     ssh_certificate: Optional[Path]
     machine: Optional[str]
     forward_journal: Optional[Path]
+    log_file: Optional[Path]
 
     vmm: Vmm
     console: ConsoleMode
@@ -3002,6 +3003,14 @@ SETTINGS: list[ConfigSetting[Any]] = [
         help="Output directory",
         scope=SettingScope.universal,
         tools=True,
+    ),
+    ConfigSetting(
+        dest="log_file",
+        metavar="PATH",
+        section="Output",
+        parse=config_make_path_parser(required=False),
+        help="Save a copy of mkosi's output to the specified file",
+        scope=SettingScope.main,
     ),
     ConfigSetting(
         dest="output_mode",
@@ -6107,6 +6116,7 @@ def summary(config: Config) -> str:
                     SSH Certificate: {none_to_none(config.ssh_certificate)}
                             Machine: {config.machine_or_name()}
                     Forward Journal: {none_to_none(config.forward_journal)}
+                           Log File: {none_to_none(config.log_file)}
        Register guest with machined: {config.register}
                 Storage Target Mode: {config.storage_target_mode}
 

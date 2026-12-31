@@ -4,9 +4,12 @@ import contextlib
 import contextvars
 import logging
 import os
+import re
 import sys
+import threading
 import time
 from collections.abc import Generator
+from pathlib import Path
 from typing import Any, NoReturn, Optional
 
 from mkosi.sandbox import (
@@ -173,3 +176,72 @@ def stash_terminal_title() -> Generator[None]:
     finally:
         if not terminal_is_dumb():
             print(ConsoleCodes.pop_window_title(), file=sys.stderr, end="")
+
+
+ANSI_ESCAPE_RE = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
+
+
+@contextlib.contextmanager
+def tee_output(path: Path) -> Generator[None]:
+    """
+    Duplicate everything written to stdout and stderr, including the output of child processes, to the
+    terminal and to the given file. ANSI escape sequences are stripped from the copy in the file.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    sys.stdout.flush()
+    sys.stderr.flush()
+
+    saved_stdout = os.dup(1)
+    saved_stderr = os.dup(2)
+    rfd, wfd = os.pipe()
+
+    def forward() -> None:
+        pending = b""
+
+        with path.open("ab") as f:
+            while chunk := os.read(rfd, 65536):
+                # Always show the output on the original stderr, which is where mkosi sends all its output.
+                # If that fails, keep draining the pipe regardless so mkosi never blocks on a full pipe.
+                try:
+                    view = memoryview(chunk)
+                    while view:
+                        view = view[os.write(saved_stderr, view) :]
+                except OSError:
+                    pass
+
+                # Don't split escape sequences across chunks when stripping them.
+                data = pending + chunk
+                pending = b""
+                if (i := data.rfind(b"\x1b")) != -1 and not ANSI_ESCAPE_RE.match(data, i):
+                    pending = data[i:]
+                    data = data[:i]
+
+                try:
+                    f.write(ANSI_ESCAPE_RE.sub(b"", data))
+                    f.flush()
+                except OSError:
+                    pass
+
+            f.write(ANSI_ESCAPE_RE.sub(b"", pending))
+
+    thread = threading.Thread(target=forward, daemon=True)
+
+    try:
+        os.dup2(wfd, 1)
+        os.dup2(wfd, 2)
+        os.close(wfd)
+        thread.start()
+        yield
+    finally:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.dup2(saved_stdout, 1)
+        os.dup2(saved_stderr, 2)
+        # The pipe's only write ends were fds 1 and 2 which have just been replaced, so the reader sees EOF
+        # once any child processes that inherited them have exited. Don't hang if one of them lingers.
+        thread.join(timeout=5)
+        if not thread.is_alive():
+            os.close(rfd)
+        os.close(saved_stdout)
+        os.close(saved_stderr)
