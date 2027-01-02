@@ -1408,9 +1408,13 @@ boolean argument: either `1`, `yes`, or `true` to enable, or `0`, `no`,
 
 `PresetVendor=`, `--preset-vendor=`
 
-:   Takes a boolean value or `auto`. Defaults to `auto`. Controls whether `--vendor`
-    should be set when running `systemctl preset-all` and `systemctl --global preset-all`.
-    If set to `auto`, `--vendor` is used when using systemd v263 or newer.
+:   Takes a boolean value or `auto`. Defaults to `auto`. If enabled, `systemctl preset-all`
+    and `systemctl --global preset-all` use `--vendor` to apply presets only in `/usr/`.
+    If disabled, presets are applied only in `/etc/`.
+
+    With `auto`, systemd v263 or newer applies presets in `/usr/` and then applies only the
+    disable rules in `/etc/` to remove unwanted symlinks created by package scripts.
+    With older versions of systemd, presets are applied only in `/etc/`.
 
 ### [Validation] Section
 

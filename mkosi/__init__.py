@@ -3286,11 +3286,14 @@ def run_preset(context: Context) -> None:
 
     version = systemd_tool_version("systemctl", sandbox=context.sandbox)
 
-    vendor = []
-    if context.config.preset_vendor == ConfigFeature.enabled or (
-        context.config.preset_vendor == ConfigFeature.auto and version >= "263"
-    ):
-        vendor = ["--vendor"]
+    if context.config.preset_vendor == ConfigFeature.auto and version >= "263":
+        # --vendor leaves units enabled by package scripts in /etc untouched. Apply disable rules there
+        # too, without duplicating the enablement symlinks we just created in /usr.
+        preset_passes = [["--vendor"], ["--preset-mode=disable-only"]]
+    elif context.config.preset_vendor == ConfigFeature.enabled:
+        preset_passes = [["--vendor"]]
+    else:
+        preset_passes = [[]]
 
     # systemd >= 258 reads systemd/initrd-preset instead of systemd/system-preset when /etc/initrd-release
     # exists and at least one initrd-preset directory is present. Emulate that for older systemctl (e.g.
@@ -3312,14 +3315,15 @@ def run_preset(context: Context) -> None:
                 preset_options += ["--tmpfs", Path("/buildroot") / p / "system-preset"]
 
     with complete_step("Applying presets…"):
-        run(
-            ["systemctl", "--root=/buildroot", *vendor, "preset-all"],
-            sandbox=context.sandbox(options=[*context.rootoptions(), *preset_options]),
-        )
-        run(
-            ["systemctl", "--root=/buildroot", *vendor, "--global", "preset-all"],
-            sandbox=context.sandbox(options=context.rootoptions()),
-        )
+        for flags in preset_passes:
+            run(
+                ["systemctl", "--root=/buildroot", *flags, "preset-all"],
+                sandbox=context.sandbox(options=[*context.rootoptions(), *preset_options]),
+            )
+            run(
+                ["systemctl", "--root=/buildroot", *flags, "--global", "preset-all"],
+                sandbox=context.sandbox(options=context.rootoptions()),
+            )
 
 
 def run_hwdb(context: Context) -> None:
