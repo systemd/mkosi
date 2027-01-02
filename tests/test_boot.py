@@ -84,10 +84,14 @@ def test_bootloader(config: ImageConfig, bootloader: Bootloader) -> None:
         pytest.skip("Cannot build BuildStream images with bootloader 'grub'")
 
     firmware = Firmware.linux if bootloader == Bootloader.none else Firmware.auto
+    vmopts = [f"--firmware={firmware}"]
     cacheopt = []
     if bootloader == Bootloader.uki_signed:
         cacheopt = ["--incremental=no", "--cache-key=&d~&r~&a~&I~prebuilt"]
+        # TODO: Drop this once Fedora builds kernel-uki-virt with dracut >= 112, which includes
+        # systemd-tpm2-setup-early.service in the initrd (https://github.com/dracut-ng/dracut/issues/2923).
+        vmopts += ["--tpm=no"]
 
     with Image(config) as image:
         image.build(["--format=disk", f"--bootloader={bootloader}", *cacheopt])
-        image.vm([f"--firmware={firmware}"])
+        image.vm(vmopts)
