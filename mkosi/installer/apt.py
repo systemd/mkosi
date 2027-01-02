@@ -352,7 +352,12 @@ class Apt(PackageManager):
 
     @classmethod
     def sync(cls, context: Context, force: bool) -> None:
-        cls.invoke(context, "update")
+        # The metadata cache directory is named after CacheKey=, which does not include the configured
+        # repositories, so builds with different sources may share it. By default "apt-get update" deletes
+        # the lists of every source it is not given, which would remove the lists another build synced
+        # and is about to install from. apt only reads the lists of the sources it is configured with, so
+        # leftover lists are harmless.
+        cls.invoke(context, "update", arguments=["-o", "APT::Get::List-Cleanup=0"])
 
     @classmethod
     def createrepo(cls, context: Context) -> None:
